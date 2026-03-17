@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interiors Estimation Engine — i3D Studio</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#0d0d0d; --surface:#141414; --card:#1a1a1a; --border:#2a2a2a;
+  --gold:#c9a84c; --gold-dim:#7a6530; --text:#f0ece4; --muted:#7a7570; --dim:#4a4540;
+  --green:#4caf7a; --red:#cf6679; --blue:#6495c4; --amber:#e0a855;
+  --ply:#7a9e7e; --ply-dim:#2a3d2c;
+  --wpc:#9b6b9b; --wpc-dim:#3d2a3d;
+  --pan:#6b8faa; --pan-dim:#2a3640;
+  --ceil:#c4895a; --ceil-dim:#4a2e1a;
+}
+body { background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,sans-serif; min-height:100vh; }
+input, select {
+  background:#0d0d0d; border:1px solid var(--border); color:var(--text);
+  padding:7px 10px; border-radius:4px; font-size:13px; font-family:inherit;
+  outline:none; width:100%; transition:border-color .15s;
+}
+input:focus, select:focus { border-color:var(--gold); }
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; }
+select { cursor:pointer; } select option { background:#1a1a1a; }
+button { font-family:inherit; cursor:pointer; }
+::-webkit-scrollbar { width:5px; height:5px; }
+::-webkit-scrollbar-track { background:var(--surface); }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+#topbar {
+  position:sticky; top:0; z-index:200; display:flex; align-items:center;
+  justify-content:space-between; padding:0 24px; height:56px;
+  background:var(--surface); border-bottom:1px solid var(--border);
+}
+#logo-block { display:flex; align-items:center; gap:12px; }
+#logo-box {
+  width:34px; height:34px; background:var(--gold); border-radius:6px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:13px; font-weight:800; color:#000;
+}
+#logo-title { font-size:14px; font-weight:700; letter-spacing:0.04em; }
+#logo-sub { font-size:10px; color:var(--muted); letter-spacing:0.1em; text-transform:uppercase; }
+#hstats { display:flex; gap:20px; align-items:center; }
+.hs { text-align:right; }
+.hs-lbl { font-size:9px; color:var(--muted); letter-spacing:0.1em; text-transform:uppercase; }
+.hs-val { font-size:13px; font-weight:700; font-family:'Courier New',monospace; }
+#btn-print {
+  background:transparent; border:1px solid var(--border); color:var(--muted);
+  padding:7px 14px; border-radius:4px; font-size:11px; letter-spacing:0.1em;
+  text-transform:uppercase; transition:all .15s;
+}
+#btn-print:hover { border-color:var(--gold); color:var(--gold); }
+
+#tabbar {
+  display:flex; background:var(--surface); border-bottom:1px solid var(--border);
+  padding:0 24px; overflow-x:auto;
+}
+.tab-btn {
+  background:transparent; border:none; border-bottom:2px solid transparent;
+  color:var(--muted); padding:14px 18px; font-size:10px; letter-spacing:0.12em;
+  text-transform:uppercase; white-space:nowrap; transition:all .15s; font-weight:400;
+}
+.tab-btn.active { color:var(--gold); border-bottom-color:var(--gold); font-weight:700; }
+.tab-btn:hover:not(.active) { color:var(--text); }
+
+#content { padding:24px; max-width:1280px; margin:0 auto; }
+.tab-panel { display:none; } .tab-panel.active { display:block; }
+
+.lbl { font-size:10px; letter-spacing:0.12em; color:var(--muted); text-transform:uppercase; display:block; margin-bottom:4px; }
+.field { display:flex; flex-direction:column; }
+.sc-row { display:flex; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+.sc {
+  background:var(--card); border:1px solid var(--border); border-radius:8px;
+  padding:16px 18px; flex:1; min-width:145px;
+}
+.sc-lbl { font-size:9px; letter-spacing:0.12em; color:var(--muted); text-transform:uppercase; margin-bottom:8px; }
+.sc-val { font-size:20px; font-weight:700; font-family:'Courier New',monospace; }
+.sc-sub { font-size:11px; color:var(--muted); margin-top:4px; }
+.sh { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+.sh-l { display:flex; align-items:center; gap:10px; }
+.sh-bar { width:3px; height:18px; background:var(--gold); border-radius:2px; }
+.sh-title { font-size:11px; letter-spacing:0.14em; color:var(--gold); text-transform:uppercase; font-weight:600; }
+.add-btn {
+  background:transparent; border:1px solid var(--gold-dim); color:var(--gold);
+  padding:6px 14px; border-radius:4px; font-size:11px; letter-spacing:0.1em;
+  text-transform:uppercase; transition:all .15s;
+}
+.add-btn:hover { background:#c9a84c22; border-color:var(--gold); }
+.del-btn {
+  background:transparent; border:none; color:var(--dim);
+  padding:2px 8px; font-size:18px; line-height:1; transition:color .15s;
+}
+.del-btn:hover { color:var(--red); }
+.info-bar {
+  background:#c9a84c11; border:1px solid var(--gold-dim); border-left:3px solid var(--gold);
+  border-radius:6px; padding:12px 16px; margin-bottom:20px;
+  font-size:12px; color:var(--muted); line-height:1.7;
+}
+.info-bar strong { color:var(--gold); }
+.grid-auto { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:14px; }
+.grid-rate { display:grid; grid-template-columns:repeat(auto-fill,minmax(165px,1fr)); gap:10px; }
+.rate-card { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:11px 13px; }
+.rate-inner { display:flex; align-items:center; gap:6px; margin-top:4px; }
+
+.room-card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:10px; margin-bottom:12px; overflow:hidden;
+}
+.room-hdr {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:13px 18px; background:#1c1c1c; cursor:pointer; user-select:none;
+}
+.room-hdr:hover { background:#202020; }
+.room-hdr-l { display:flex; align-items:center; gap:10px; }
+.room-hdr-r { display:flex; align-items:center; gap:14px; }
+.room-body { padding:16px; }
+
+.dtbl { width:100%; border-collapse:collapse; font-size:12px; }
+.dtbl th { padding:5px 8px; text-align:left; color:var(--muted); font-size:9px; letter-spacing:0.1em; font-weight:400; text-transform:uppercase; }
+.dtbl th.r { text-align:right; }
+.dtbl td { padding:3px 5px; border-bottom:1px solid #ffffff08; vertical-align:middle; }
+.dtbl td.r { text-align:right; padding-right:8px; }
+.dtbl tfoot td { padding:7px 8px; }
+.ci {
+  background:#0d0d0d; border:1px solid var(--border); color:var(--text);
+  padding:5px 6px; border-radius:4px; font-size:12px; font-family:inherit;
+  outline:none; width:100%; transition:border-color .15s;
+}
+.ci:focus { border-color:var(--gold); }
+.ci.r { text-align:right; }
+
+.abs-wrap { background:var(--card); border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:16px; }
+.abs-wrap table { width:100%; border-collapse:collapse; }
+.abs-wrap thead th {
+  padding:10px; background:#1c1c1c; border-bottom:1px solid var(--border);
+  font-size:9px; letter-spacing:0.1em; color:var(--muted); font-weight:400; text-align:left;
+}
+.abs-wrap thead th.r { text-align:right; }
+.abs-wrap tbody td { padding:5px 8px; border-bottom:1px solid #ffffff08; vertical-align:middle; }
+.abs-wrap tbody td.r { text-align:right; }
+.abs-wrap tfoot td { padding:11px 10px; background:#0d0d0d; border-top:1px solid var(--border); }
+.pay-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; margin-top:16px; }
+
+@media print {
+  * { -webkit-print-color-adjust:exact!important; print-color-adjust:exact!important; }
+  body { background:#fff!important; color:#111!important; }
+  #topbar, #tabbar, .add-btn, .del-btn, #btn-print, .no-print { display:none!important; }
+  #content { padding:0!important; max-width:100%!important; }
+  .tab-panel { display:none!important; }
+  #print-area { display:block!important; }
+  .pr-hdr { display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:14px; border-bottom:3px solid #c9a84c; margin-bottom:20px; }
+  .pr-logo { font-size:22px; font-weight:800; }
+  .pr-logo-sub { font-size:9px; color:#666; letter-spacing:0.12em; text-transform:uppercase; margin-top:4px; }
+  .pr-title { font-size:15px; font-weight:700; color:#7a9e7e; text-align:right; }
+  .pr-meta { font-size:11px; color:#444; margin-top:4px; text-align:right; }
+  .pr-sec { font-weight:700; font-size:10px; letter-spacing:0.1em; color:#7a9e7e; margin:16px 0 8px; text-transform:uppercase; border-bottom:1px solid #ddd; padding-bottom:4px; }
+  .pr-info { width:100%; border-collapse:collapse; margin-bottom:16px; font-size:12px; }
+  .pr-info td { padding:4px 8px; }
+  .pr-info td:first-child { color:#666; width:160px; }
+  .pr-info td:last-child { font-weight:600; }
+  .pr-tbl { width:100%; border-collapse:collapse; font-size:11px; margin-bottom:10px; }
+  .pr-tbl th { padding:6px 8px; background:#f5f0e8; font-size:9px; font-weight:700; letter-spacing:0.08em; border-bottom:2px solid #7a9e7e; text-align:left; }
+  .pr-tbl th.r { text-align:right; }
+  .pr-tbl td { padding:4px 8px; border-bottom:1px solid #eee; }
+  .pr-tbl td.r { text-align:right; }
+  .pr-tbl tfoot td { padding:7px 8px; background:#f5f0e8; font-weight:700; border-top:2px solid #7a9e7e; }
+  .pr-tbl tfoot td.r { text-align:right; font-size:13px; color:#2d6a2d; }
+  .pr-room-hdr { background:#f5f0e8; padding:6px 10px; font-weight:700; font-size:11px; }
+  .pr-footer { border-top:1px solid #ddd; padding-top:12px; margin-top:20px; display:flex; justify-content:space-between; color:#999; font-size:10px; }
+}
+@media screen { #print-area { display:none; } }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="logo-block">
+    <div id="logo-box">i3</div>
+    <div>
+      <div id="logo-title">Interiors Estimation Engine</div>
+      <div id="logo-sub">i3D Studio — Coimbatore</div>
+    </div>
+  </div>
+  <div id="hstats">
+    <div class="hs"><div class="hs-lbl">Carpentry</div><div class="hs-val" id="hs-carp" style="color:var(--ply)">₹ —</div></div>
+    <div class="hs"><div class="hs-lbl">False Ceiling</div><div class="hs-val" id="hs-ceil" style="color:var(--ceil)">₹ —</div></div>
+    <div class="hs"><div class="hs-lbl">Accessories Net</div><div class="hs-val" id="hs-acc" style="color:var(--amber)">₹ —</div></div>
+    <div class="hs"><div class="hs-lbl">Net Payable</div><div class="hs-val" id="hs-net" style="color:var(--gold)">₹ —</div></div>
+  </div>
+  <button id="btn-print" onclick="doPrint()">🖨 Print / PDF</button>
+</div>
+
+<div id="tabbar">
+  <button class="tab-btn active" data-tab="setup">Project Setup</button>
+  <button class="tab-btn" data-tab="carpentry">Carpentry Works</button>
+  <button class="tab-btn" data-tab="ceiling">False Ceiling</button>
+  <button class="tab-btn" data-tab="accessories">Accessories</button>
+  <button class="tab-btn" data-tab="abstract">Final Abstract</button>
+</div>
+
+<div id="content">
+<div id="print-area"></div>
+
+<!-- ═══ SETUP ═══ -->
+<div class="tab-panel active" id="tab-setup">
+  <div class="info-bar">
+    <strong>Interiors Estimation Logic:</strong>
+    Carpentry area = L x H (sft). Six material types: Plywood Boxing (Rs.1,200), Plywood Loft (Rs.750),
+    WPC Boxing (Rs.2,200), WPC AC Ducting (Rs.1,000), Plain Panelling (Rs.250), Detail Panelling (Rs.500).
+    False Ceiling = Nos x L x B. Standard Rs.50/sft, Wet areas Rs.60/sft, Board Works Rs.45/sft.
+    Accessories tracked separately — deductions and additions netted off final balance.
+  </div>
+  <div class="sh"><div class="sh-l"><div class="sh-bar"></div><div class="sh-title">Project Information</div></div></div>
+  <div class="grid-auto" style="margin-bottom:24px">
+    <div class="field"><span class="lbl">Project Name</span><input id="p-name" placeholder="e.g. Mano Residence"></div>
+    <div class="field"><span class="lbl">Client Name</span><input id="p-client" placeholder="Client name"></div>
+    <div class="field"><span class="lbl">Location</span><input id="p-location" placeholder="City / Site"></div>
+    <div class="field"><span class="lbl">Date</span><input id="p-date" type="date"></div>
+    <div class="field"><span class="lbl">Prepared By</span><input id="p-prepby" value="Shakhith"></div>
+    <div class="field"><span class="lbl">Contractor</span><input id="p-contractor" placeholder="Interior contractor name"></div>
+    <div class="field"><span class="lbl">Material Supplier</span><input id="p-supplier" placeholder="e.g. EBCO, Greenply"></div>
+    <div class="field"><span class="lbl">No. of Floors</span><input id="p-floors" type="number" value="2"></div>
+  </div>
+
+  <div class="sh"><div class="sh-l"><div class="sh-bar"></div><div class="sh-title">Carpentry Rates — Rs. per sft (L x H basis)</div></div></div>
+  <div class="grid-rate" style="margin-bottom:24px">
+    <div class="rate-card"><span class="lbl" style="color:var(--ply)">Plywood Boxing</span><div class="rate-inner"><span style="color:var(--muted);font-size:12px">Rs.</span><input id="r-ply" class="ci r" type="number" value="1200" oninput="recalc()"><span style="color:var(--muted);font-size:11px">/sft</span></div></div>
+    <div class="rate-card"><span class="lbl" style="color:var(--ply)">Plywood Loft</span><div class="rate-inner"><span style="color:var(--muted);font-size:12px">Rs.</span><input id="r-plyloft" class="ci r" type="number" value="750" oninput="recalc()"><span style="color:var(--muted);font-size:11px">/sft</span></div></div>
+    <div class="rate-card"><span class="lbl" style="color:var(--wpc)">WPC Boxing</span><div class="rate-inner"><span style="color:var(--muted);font-size:12px">Rs.</span><input id="r-wpc" class="ci r" type="number" value="2200" oninput="recalc()"><span style="color:var(--muted);font-size:11px">/sft</span></div></div>
+    <div class="rate-card"><span class="lbl" style="color:var(--wpc)">WPC AC Ducting</span><div class="rate-inner"><span style="color:var(--muted);font-size:12px">Rs.</span><input id="r-wpcduc" class="ci r" type="number" value="1000" oninput="recalc()"><span style="color:var(--muted);font-size:11px">/sft</span></div></div>
+    <div class="rate-card"><span class="lbl" style="color:var(--pan)">Plain Panelling</span><div class="rate-inner"><span style="color:var(--muted);font-size:12px">Rs.</span><input id="r-panplain" class="ci r" type="number" value="250" oninput="recalc()"><span style="color:var(--muted);font-size:11px">/sft</span></div></div>
+    <div class="rate-card"><span class="lbl" style="color:var(--pan)">Detail Panelling</span><div class="rate-inner"><span style="color:var(--muted);font-size:12px">Rs.</span><input id="r-pandetail" class="ci r" type="number" value="500" oninput="recalc()"><span style="color:var(--muted);font-size:11px">/sft</span></div></div>
+    <div class="rate-card"><span class="lbl" style="color:var(--pan)">Loft Frame / Plain</span><div class="rate-inner"><span style="color:var(--muted);font-size:12px">Rs.</span><input id="r-loftframe" class="ci r" type="number" value="400" oninput="recalc()"><span style="color:var(--muted);font-size:11px">/sft</span></div></div>
+  </div>
+
+  <div class="sh"><div class="sh-l"><div class="sh-bar" style="background:var(--ceil)"></div><div class="sh-title" style="color:var(--ceil)">False Ceiling Rates — Rs. per sft (Nos x L x B basis)</div></div></div>
+  <div class="grid-rate" style="margin-bottom:24px">
+    <div class="rate-card"><span class="lbl" style="color:var(--ceil)">Standard False Ceiling</span><div class="rate-inner"><span style="color:var(--muted);font-size:12px">Rs.</span><input id="r-fcstd" class="ci r" type="number" value="50" oninput="recalc()"><span style="color:var(--muted);font-size:11px">/sft</span></div></div>
+    <div class="rate-card"><span class="lbl" style="color:var(--amber)">Wet / Toilet Area</span><div class="rate-inner"><span style="color:var(--muted);font-size:12px">Rs.</span><input id="r-fcwet" class="ci r" type="number" value="60" oninput="recalc()"><span style="color:var(--muted);font-size:11px">/sft</span></div></div>
+    <div class="rate-card"><span class="lbl" style="color:var(--blue)">Board Works</span><div class="rate-inner"><span style="color:var(--muted);font-size:12px">Rs.</span><input id="r-fcboard" class="ci r" type="number" value="45" oninput="recalc()"><span style="color:var(--muted);font-size:11px">/sft</span></div></div>
+  </div>
+  <div class="field"><span class="lbl">Notes</span><input id="p-notes" placeholder="e.g. Final measurements from site, red corrections applied..."></div>
+</div>
+
+<!-- ═══ CARPENTRY ═══ -->
+<div class="tab-panel" id="tab-carpentry">
+  <div class="sc-row" id="carp-stats"></div>
+  <div class="sh">
+    <div class="sh-l"><div class="sh-bar" style="background:var(--ply)"></div><div class="sh-title" style="color:var(--ply)">Carpentry Works — Room by Room</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="add-btn" onclick="addRoom('Ground Floor')">+ Ground Floor Room</button>
+      <button class="add-btn" onclick="addRoom('First Floor')">+ First Floor Room</button>
+      <button class="add-btn" onclick="addRoom('Second Floor')">+ Second Floor Room</button>
+    </div>
+  </div>
+  <div id="rooms-list"></div>
+  <div id="mat-summary" style="display:none;margin-top:16px">
+    <div class="sh"><div class="sh-l"><div class="sh-bar"></div><div class="sh-title">Area x Rate Summary</div></div></div>
+    <div class="abs-wrap">
+      <table>
+        <thead><tr>
+          <th>Material Type</th>
+          <th class="r">Total Area (sft)</th>
+          <th class="r">Rate (Rs./sft)</th>
+          <th class="r">Amount (Rs.)</th>
+        </tr></thead>
+        <tbody id="mat-body"></tbody>
+        <tfoot><tr>
+          <td style="color:var(--ply);font-weight:700;font-size:11px;letter-spacing:0.1em">CARPENTRY TOTAL</td>
+          <td class="r" id="mat-area" style="color:var(--muted)"></td>
+          <td></td>
+          <td class="r" id="mat-amt" style="color:var(--green);font-weight:700;font-size:15px"></td>
+        </tr></tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ FALSE CEILING ═══ -->
+<div class="tab-panel" id="tab-ceiling">
+  <div class="sc-row" id="ceil-stats"></div>
+  <div class="sh">
+    <div class="sh-l"><div class="sh-bar" style="background:var(--ceil)"></div><div class="sh-title" style="color:var(--ceil)">False Ceiling — Room by Room</div></div>
+    <div style="display:flex;gap:8px">
+      <button class="add-btn" onclick="addCeilRoom('Ground Floor')">+ Ground Floor</button>
+      <button class="add-btn" onclick="addCeilRoom('First Floor')">+ First Floor</button>
+    </div>
+  </div>
+  <div id="ceil-list"></div>
+  <div id="ceil-summary" style="display:none;margin-top:16px">
+    <div class="abs-wrap">
+      <table>
+        <thead><tr>
+          <th>Room</th><th>Floor</th><th>Type</th>
+          <th class="r">Nos</th><th class="r">L</th><th class="r">B</th>
+          <th class="r">Area (sft)</th><th class="r">Rate</th><th class="r">Amount (Rs.)</th>
+        </tr></thead>
+        <tbody id="ceil-summ-body"></tbody>
+        <tfoot><tr>
+          <td colspan="6" style="color:var(--ceil);font-weight:700;font-size:11px;letter-spacing:0.1em">FALSE CEILING TOTAL</td>
+          <td class="r" id="ceil-tot-area" style="color:var(--muted)"></td>
+          <td></td>
+          <td class="r" id="ceil-tot-amt" style="color:var(--green);font-weight:700;font-size:15px"></td>
+        </tr></tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ACCESSORIES ═══ -->
+<div class="tab-panel" id="tab-accessories">
+  <div class="sc-row" id="acc-stats"></div>
+  <div class="info-bar">
+    <strong>Accessories Logic:</strong>
+    Deductions = amounts paid by client for accessories (sliding fittings, tandem boxes etc.)
+    to be deducted from works total. Additions = accessories purchased directly and added back.
+    Net Accessories Balance = Deductions minus Additions.
+  </div>
+  <div class="sh">
+    <div class="sh-l"><div class="sh-bar" style="background:var(--red)"></div><div class="sh-title" style="color:var(--red)">Deductions — Amounts Paid Towards Accessories</div></div>
+    <button class="add-btn" onclick="addAccDed()">+ Add Deduction</button>
+  </div>
+  <div id="acc-ded-list"></div>
+  <div class="sh" style="margin-top:20px">
+    <div class="sh-l"><div class="sh-bar" style="background:var(--green)"></div><div class="sh-title" style="color:var(--green)">Additions — Accessories Purchased Directly</div></div>
+    <button class="add-btn" onclick="addAccAdd()">+ Add Purchase</button>
+  </div>
+  <div id="acc-add-list"></div>
+  <div id="acc-net-panel" style="margin-top:20px"></div>
+</div>
+
+<!-- ═══ ABSTRACT ═══ -->
+<div class="tab-panel" id="tab-abstract">
+  <div class="sc-row" id="ab-stats"></div>
+  <div class="sh"><div class="sh-l"><div class="sh-bar"></div><div class="sh-title">Final Abstract — Interiors BOQ</div></div></div>
+  <div class="abs-wrap">
+    <table>
+      <thead><tr>
+        <th>#</th><th>Item</th><th>Basis</th>
+        <th class="r">Area / Qty</th><th class="r">Rate</th><th class="r">Amount (Rs.)</th>
+      </tr></thead>
+      <tbody id="abs-body"></tbody>
+      <tfoot>
+        <tr>
+          <td colspan="5" style="color:var(--muted);padding:8px 10px;font-size:11px">Computed Total</td>
+          <td class="r" id="abs-computed" style="color:var(--text);font-weight:600;font-size:14px;padding:8px 10px"></td>
+        </tr>
+        <tr>
+          <td colspan="4" style="padding:8px 10px">
+            <span class="lbl" style="display:inline">Round Off / Add-on for folding shelves</span>
+          </td>
+          <td colspan="2" style="padding:6px 10px">
+            <input id="abs-roundoff" class="ci r" type="number" placeholder="0"
+              style="max-width:160px;float:right" oninput="renderAbstract()">
+          </td>
+        </tr>
+        <tr style="background:#1c1c1c;border-top:1px solid var(--border)">
+          <td colspan="5" style="color:var(--gold);font-weight:700;font-size:12px;letter-spacing:0.1em;padding:10px">
+            TOTAL (ROUNDED OFF)
+          </td>
+          <td class="r" id="abs-rounded" style="color:var(--gold);font-weight:800;font-size:16px;padding:10px"></td>
+        </tr>
+        <tr style="background:#0d0d0d;border-top:1px solid var(--border)">
+          <td colspan="5" style="color:var(--green);font-weight:800;font-size:13px;letter-spacing:0.12em;padding:12px 10px">
+            NET PAYABLE — INTERIORS CONTRACT
+          </td>
+          <td class="r" id="abs-net" style="color:var(--green);font-weight:800;font-size:20px;font-family:'Courier New',monospace;padding:12px 10px"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <div class="pay-card">
+    <div class="sh">
+      <div class="sh-l"><div class="sh-bar" style="background:var(--green)"></div><div class="sh-title" style="color:var(--green)">Payment Tracker</div></div>
+      <button class="add-btn" onclick="addPayment()">+ Add Payment</button>
+    </div>
+    <div class="sc-row" id="pay-stats"></div>
+    <table class="dtbl">
+      <thead><tr>
+        <th>Date</th><th>Mode</th><th class="r">Amount (Rs.)</th>
+        <th>Remarks</th><th class="r">Running Total</th><th></th>
+      </tr></thead>
+      <tbody id="pay-body"></tbody>
+    </table>
+  </div>
+</div>
+</div><!-- /content -->
+
+<script>
+// ═══ CONSTANTS ═══
+var MAT_TYPES = ['Plywood Boxing','Plywood Loft','WPC Boxing','WPC AC Ducting','Plain Panelling','Detail Panelling','Loft Frame / Plain'];
+var MAT_RATE_IDS = {'Plywood Boxing':'r-ply','Plywood Loft':'r-plyloft','WPC Boxing':'r-wpc','WPC AC Ducting':'r-wpcduc','Plain Panelling':'r-panplain','Detail Panelling':'r-pandetail','Loft Frame / Plain':'r-loftframe'};
+var MAT_COLORS = {'Plywood Boxing':'#7a9e7e','Plywood Loft':'#7a9e7e','WPC Boxing':'#9b6b9b','WPC AC Ducting':'#9b6b9b','Plain Panelling':'#6b8faa','Detail Panelling':'#6b8faa','Loft Frame / Plain':'#6b8faa'};
+var CEIL_TYPES = ['Standard False Ceiling','Wet / Toilet Area','Board Works'];
+var CEIL_RATE_IDS = {'Standard False Ceiling':'r-fcstd','Wet / Toilet Area':'r-fcwet','Board Works':'r-fcboard'};
+var CEIL_COLORS = {'Standard False Ceiling':'#c4895a','Wet / Toilet Area':'#e0a855','Board Works':'#6495c4'};
+var FLOORS = ['Ground Floor','First Floor','Second Floor','Basement'];
+var MODES = ['Cash in Hand','Bank Transfer','UPI','Cheque'];
+
+// ═══ STATE ═══
+var rooms = [], ceilRooms = [], accDeds = [], accAdds = [], payments = [];
+var _id = 0;
+function uid() { return ++_id; }
+
+// ═══ HELPERS ═══
+function n(v, d) { d = d || 0; return isNaN(parseFloat(v)) ? d : parseFloat(v); }
+function fm(v) { return v === 0 ? '-' : v.toLocaleString('en-IN', {maximumFractionDigits:2}); }
+function fc(v) { return v === 0 ? '-' : 'Rs.' + v.toLocaleString('en-IN', {maximumFractionDigits:0}); }
+function $(id) { return document.getElementById(id); }
+function matRate(m) { return n($( MAT_RATE_IDS[m] || 'r-ply' ).value, 1200); }
+function ceilRate(t) { return n($( CEIL_RATE_IDS[t] || 'r-fcstd' ).value, 50); }
+
+function mkOpts(arr, val) {
+  var s = '';
+  for (var i = 0; i < arr.length; i++) {
+    s += '<option' + (arr[i] === val ? ' selected' : '') + '>' + arr[i] + '</option>';
+  }
+  return s;
+}
+
+function sc(lbl, val, sub, col) {
+  return '<div class="sc">'
+    + '<div class="sc-lbl">' + lbl + '</div>'
+    + '<div class="sc-val" style="color:' + (col || 'var(--gold)') + '">' + val + '</div>'
+    + (sub ? '<div class="sc-sub">' + sub + '</div>' : '')
+    + '</div>';
+}
+
+// ═══ TABS ═══
+document.querySelectorAll('.tab-btn').forEach(function(b) {
+  b.addEventListener('click', function() {
+    document.querySelectorAll('.tab-btn').forEach(function(x) { x.classList.remove('active'); });
+    document.querySelectorAll('.tab-panel').forEach(function(x) { x.classList.remove('active'); });
+    b.classList.add('active');
+    $('tab-' + b.dataset.tab).classList.add('active');
+    if (b.dataset.tab === 'abstract') renderAbstract();
+  });
+});
+
+// ═══════════════════════════════
+//  CARPENTRY
+// ═══════════════════════════════
+function addRoom(floor) {
+  floor = floor || 'Ground Floor';
+  rooms.push({
+    id: uid(), name: '', floor: floor,
+    items: [{id:uid(), desc:'', matType:'Plywood Boxing', l:'', h:'', qty:0, amt:0}],
+    open: true
+  });
+  renderRooms(); recalc();
+}
+
+function delRoom(id) {
+  rooms = rooms.filter(function(r) { return r.id !== id; });
+  renderRooms(); recalc();
+}
+
+function toggleRoom(id) {
+  var r = rooms.find(function(x) { return x.id === id; });
+  if (!r) return;
+  r.open = !r.open;
+  var b = $('rmb-' + id), a = $('rma-' + id);
+  if (b) b.style.display = r.open ? 'block' : 'none';
+  if (a) a.textContent = r.open ? '▲' : '▼';
+}
+
+function roomNameUpd(id, val) {
+  var r = rooms.find(function(x) { return x.id === id; });
+  if (!r) return;
+  r.name = val;
+  var el = $('rmn-' + id);
+  if (el) el.textContent = val || 'Unnamed Room';
+}
+
+function roomFloorUpd(id, val) {
+  var r = rooms.find(function(x) { return x.id === id; });
+  if (!r) return;
+  r.floor = val;
+}
+
+function itemUpd(rid, iid, field, val) {
+  var r = rooms.find(function(x) { return x.id === rid; });
+  if (!r) return;
+  var it = r.items.find(function(x) { return x.id === iid; });
+  if (!it) return;
+  it[field] = val;
+  it.qty = n(it.l) * n(it.h);
+  it.amt = it.qty * matRate(it.matType);
+  var qEl = $('iq-' + iid);
+  if (qEl) qEl.textContent = fm(it.qty);
+  var aEl = $('ia-' + iid);
+  if (aEl) {
+    aEl.textContent = it.amt > 0 ? fc(it.amt) : '-';
+    aEl.style.color = it.amt > 0 ? (MAT_COLORS[it.matType] || '#7a9e7e') : '#4a4540';
+  }
+  if (field === 'matType') {
+    var rEl = $('ir-' + iid);
+    if (rEl) rEl.textContent = 'Rs.' + matRate(val).toLocaleString('en-IN');
+  }
+  updateRoomHdr(rid); recalc();
+}
+
+function addItem(rid) {
+  var r = rooms.find(function(x) { return x.id === rid; });
+  if (!r) return;
+  r.items.push({id:uid(), desc:'', matType:'Plywood Boxing', l:'', h:'', qty:0, amt:0});
+  renderRooms(); recalc();
+}
+
+function delItem(rid, iid) {
+  var r = rooms.find(function(x) { return x.id === rid; });
+  if (!r) return;
+  r.items = r.items.filter(function(i) { return i.id !== iid; });
+  renderRooms(); recalc();
+}
+
+function roomTotal(r) { return r.items.reduce(function(a, i) { return a + i.amt; }, 0); }
+function roomArea(r)  { return r.items.reduce(function(a, i) { return a + i.qty; }, 0); }
+
+function updateRoomHdr(id) {
+  var r = rooms.find(function(x) { return x.id === id; });
+  if (!r) return;
+  var el = $('rms-' + id);
+  if (el) el.innerHTML = fm(roomArea(r)) + ' sft | <span style="color:#4caf7a">' + fc(roomTotal(r)) + '</span>';
+}
+
+function renderRooms() {
+  var list = $('rooms-list');
+  if (!list) return;
+  if (!rooms.length) {
+    list.innerHTML = '<div style="text-align:center;padding:48px;color:#7a7570;border:1px dashed #2a2a2a;border-radius:10px">No rooms added yet. Use the buttons above to begin.</div>';
+    $('mat-summary').style.display = 'none';
+    return;
+  }
+
+  var html = '';
+  for (var ri = 0; ri < rooms.length; ri++) {
+    var r = rooms[ri];
+    var tot = roomTotal(r);
+    var area = roomArea(r);
+    var numStr = (ri + 1 < 10 ? '0' : '') + (ri + 1);
+
+    html += '<div class="room-card">';
+    html += '<div class="room-hdr" onclick="toggleRoom(' + r.id + ')">';
+    html += '<div class="room-hdr-l">';
+    html += '<span style="font-size:10px;color:#7a6530;font-family:monospace;min-width:22px">' + numStr + '</span>';
+    html += '<div>';
+    html += '<div id="rmn-' + r.id + '" style="font-weight:600;font-size:14px;color:' + (r.name ? '#f0ece4' : '#7a7570') + '">' + (r.name || 'Unnamed Room') + '</div>';
+    html += '<div style="font-size:10px;color:#7a7570;margin-top:2px">' + r.floor + '</div>';
+    html += '</div></div>';
+    html += '<div class="room-hdr-r">';
+    html += '<span id="rms-' + r.id + '" style="font-size:11px;color:#7a7570">' + fm(area) + ' sft | <span style="color:#4caf7a">' + fc(tot) + '</span></span>';
+    html += '<button class="del-btn" onclick="event.stopPropagation();delRoom(' + r.id + ')">x</button>';
+    html += '<span id="rma-' + r.id + '" style="color:#4a4540;font-size:12px">' + (r.open ? '▲' : '▼') + '</span>';
+    html += '</div></div>';
+
+    html += '<div id="rmb-' + r.id + '" style="display:' + (r.open ? 'block' : 'none') + '">';
+    html += '<div class="room-body">';
+
+    // Name + floor row
+    html += '<div style="display:grid;grid-template-columns:2fr 1.5fr;gap:10px;margin-bottom:14px">';
+    html += '<div class="field"><span class="lbl">Room / Area Name</span>';
+    html += '<input class="ci" value="' + (r.name || '') + '" placeholder="e.g. Master Bedroom..." oninput="roomNameUpd(' + r.id + ',this.value)"></div>';
+    html += '<div class="field"><span class="lbl">Floor</span>';
+    html += '<select class="ci" onchange="roomFloorUpd(' + r.id + ',this.value)">' + mkOpts(FLOORS, r.floor) + '</select></div>';
+    html += '</div>';
+
+    // Items table
+    html += '<table class="dtbl">';
+    html += '<thead><tr>';
+    html += '<th>Description</th><th style="width:165px">Material Type</th>';
+    html += '<th style="width:70px">L (ft)</th><th style="width:70px">H (ft)</th>';
+    html += '<th class="r" style="width:80px">Qty (sft)</th>';
+    html += '<th class="r" style="width:95px">Rate</th>';
+    html += '<th class="r" style="width:105px">Amount</th>';
+    html += '<th style="width:30px"></th>';
+    html += '</tr></thead><tbody>';
+
+    for (var ii = 0; ii < r.items.length; ii++) {
+      var it = r.items[ii];
+      var col = MAT_COLORS[it.matType] || '#7a9e7e';
+      html += '<tr>';
+      html += '<td><input class="ci" value="' + (it.desc || '') + '" placeholder="e.g. Wardrobe / Cot..." oninput="itemUpd(' + r.id + ',' + it.id + ',\'desc\',this.value)"></td>';
+      html += '<td><select class="ci" style="font-size:11px" onchange="itemUpd(' + r.id + ',' + it.id + ',\'matType\',this.value)">' + mkOpts(MAT_TYPES, it.matType) + '</select></td>';
+      html += '<td><input class="ci r" type="number" value="' + (it.l || '') + '" placeholder="L" oninput="itemUpd(' + r.id + ',' + it.id + ',\'l\',this.value)"></td>';
+      html += '<td><input class="ci r" type="number" value="' + (it.h || '') + '" placeholder="H" oninput="itemUpd(' + r.id + ',' + it.id + ',\'h\',this.value)"></td>';
+      html += '<td class="r" id="iq-' + it.id + '" style="color:#7a7570">' + fm(it.qty) + '</td>';
+      html += '<td class="r" id="ir-' + it.id + '" style="color:#7a7570;font-size:11px">Rs.' + matRate(it.matType).toLocaleString('en-IN') + '</td>';
+      html += '<td class="r" id="ia-' + it.id + '" style="color:' + (it.amt > 0 ? col : '#4a4540') + ';font-weight:600">' + (it.amt > 0 ? fc(it.amt) : '-') + '</td>';
+      html += '<td><button class="del-btn" onclick="delItem(' + r.id + ',' + it.id + ')">x</button></td>';
+      html += '</tr>';
+    }
+
+    html += '</tbody>';
+    html += '<tfoot><tr>';
+    html += '<td colspan="4" style="color:#7a7570;font-size:9px;text-transform:uppercase;letter-spacing:0.1em;padding:6px 8px">Room Total</td>';
+    html += '<td class="r" style="color:#7a7570;padding:6px 8px">' + fm(area) + ' sft</td>';
+    html += '<td></td>';
+    html += '<td class="r" style="color:#4caf7a;font-weight:700;padding:6px 8px">' + fc(tot) + '</td>';
+    html += '<td></td></tr></tfoot></table>';
+
+    html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">';
+    html += '<button class="add-btn" onclick="addItem(' + r.id + ')">+ Add Item</button>';
+    html += '<span style="font-size:12px;color:#7a7570">Area: <strong style="color:#7a9e7e">' + fm(area) + ' sft</strong> &nbsp;|&nbsp; Amount: <strong style="color:#4caf7a">' + fc(tot) + '</strong></span>';
+    html += '</div>';
+    html += '</div></div></div>';
+  }
+
+  list.innerHTML = html;
+  renderMatSummary();
+}
+
+function renderMatSummary() {
+  var map = {};
+  MAT_TYPES.forEach(function(m) { map[m] = {area:0, amt:0}; });
+  rooms.forEach(function(r) {
+    r.items.forEach(function(it) {
+      if (map[it.matType]) { map[it.matType].area += it.qty; map[it.matType].amt += it.amt; }
+    });
+  });
+  var body = $('mat-body');
+  if (!body) return;
+  var tArea = 0, tAmt = 0, html = '';
+  MAT_TYPES.forEach(function(m) {
+    if (map[m].area <= 0) return;
+    var col = MAT_COLORS[m] || '#7a9e7e';
+    tArea += map[m].area; tAmt += map[m].amt;
+    html += '<tr>';
+    html += '<td style="padding:7px 10px"><span style="display:inline-block;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;padding:2px 8px;border-radius:10px;font-weight:600;border:1px solid ' + col + '44;background:' + col + '11;color:' + col + '">' + m + '</span></td>';
+    html += '<td class="r" style="padding:7px 10px">' + fm(map[m].area) + ' sft</td>';
+    html += '<td class="r" style="padding:7px 10px;color:#7a7570">Rs.' + matRate(m).toLocaleString('en-IN') + '</td>';
+    html += '<td class="r" style="padding:7px 10px;color:' + col + ';font-weight:600">' + fc(map[m].amt) + '</td>';
+    html += '</tr>';
+  });
+  body.innerHTML = html;
+  $('mat-area').textContent = fm(tArea) + ' sft';
+  $('mat-amt').textContent = fc(tAmt);
+  $('mat-summary').style.display = 'block';
+}
+
+// ═══════════════════════════════
+//  FALSE CEILING
+// ═══════════════════════════════
+function addCeilRoom(floor) {
+  floor = floor || 'Ground Floor';
+  ceilRooms.push({
+    id: uid(), name: '', floor: floor,
+    items: [{id:uid(), desc:'', ceilType:'Standard False Ceiling', nos:1, l:'', b:'', qty:0, amt:0}],
+    open: true
+  });
+  renderCeil(); recalc();
+}
+
+function delCeilRoom(id) {
+  ceilRooms = ceilRooms.filter(function(r) { return r.id !== id; });
+  renderCeil(); recalc();
+}
+
+function toggleCeil(id) {
+  var r = ceilRooms.find(function(x) { return x.id === id; });
+  if (!r) return;
+  r.open = !r.open;
+  var b = $('clb-' + id), a = $('cla-' + id);
+  if (b) b.style.display = r.open ? 'block' : 'none';
+  if (a) a.textContent = r.open ? '▲' : '▼';
+}
+
+function ceilNameUpd(id, val) {
+  var r = ceilRooms.find(function(x) { return x.id === id; });
+  if (!r) return;
+  r.name = val;
+  var el = $('cln-' + id);
+  if (el) el.textContent = val || 'Unnamed Room';
+}
+
+function ceilFloorUpd(id, val) {
+  var r = ceilRooms.find(function(x) { return x.id === id; });
+  if (r) r.floor = val;
+}
+
+function ceilItemUpd(rid, iid, field, val) {
+  var r = ceilRooms.find(function(x) { return x.id === rid; });
+  if (!r) return;
+  var it = r.items.find(function(x) { return x.id === iid; });
+  if (!it) return;
+  it[field] = val;
+  it.qty = n(it.nos, 1) * n(it.l) * n(it.b);
+  it.amt = it.qty * ceilRate(it.ceilType);
+  var qEl = $('ciq-' + iid);
+  if (qEl) qEl.textContent = fm(it.qty);
+  var aEl = $('cia-' + iid);
+  if (aEl) {
+    aEl.textContent = it.amt > 0 ? fc(it.amt) : '-';
+    aEl.style.color = it.amt > 0 ? (CEIL_COLORS[it.ceilType] || '#c4895a') : '#4a4540';
+  }
+  updateCeilHdr(rid); recalc();
+}
+
+function addCeilItem(rid) {
+  var r = ceilRooms.find(function(x) { return x.id === rid; });
+  if (!r) return;
+  r.items.push({id:uid(), desc:'', ceilType:'Standard False Ceiling', nos:1, l:'', b:'', qty:0, amt:0});
+  renderCeil(); recalc();
+}
+
+function delCeilItem(rid, iid) {
+  var r = ceilRooms.find(function(x) { return x.id === rid; });
+  if (!r) return;
+  r.items = r.items.filter(function(i) { return i.id !== iid; });
+  renderCeil(); recalc();
+}
+
+function ceilRoomTotal(r) { return r.items.reduce(function(a, i) { return a + i.amt; }, 0); }
+function ceilRoomArea(r)  { return r.items.reduce(function(a, i) { return a + i.qty; }, 0); }
+
+function updateCeilHdr(id) {
+  var r = ceilRooms.find(function(x) { return x.id === id; });
+  if (!r) return;
+  var el = $('cls-' + id);
+  if (el) el.innerHTML = fm(ceilRoomArea(r)) + ' sft | <span style="color:#4caf7a">' + fc(ceilRoomTotal(r)) + '</span>';
+}
+
+function renderCeil() {
+  var list = $('ceil-list');
+  if (!list) return;
+  if (!ceilRooms.length) {
+    list.innerHTML = '<div style="text-align:center;padding:48px;color:#7a7570;border:1px dashed #2a2a2a;border-radius:10px">No rooms added yet.</div>';
+    $('ceil-summary').style.display = 'none';
+    return;
+  }
+
+  var html = '';
+  for (var ri = 0; ri < ceilRooms.length; ri++) {
+    var r = ceilRooms[ri];
+    var tot = ceilRoomTotal(r);
+    var area = ceilRoomArea(r);
+    var numStr = (ri + 1 < 10 ? '0' : '') + (ri + 1);
+
+    html += '<div class="room-card">';
+    html += '<div class="room-hdr" onclick="toggleCeil(' + r.id + ')">';
+    html += '<div class="room-hdr-l">';
+    html += '<span style="font-size:10px;color:#7a6530;font-family:monospace;min-width:22px">' + numStr + '</span>';
+    html += '<div>';
+    html += '<div id="cln-' + r.id + '" style="font-weight:600;font-size:14px;color:' + (r.name ? '#f0ece4' : '#7a7570') + '">' + (r.name || 'Unnamed Room') + '</div>';
+    html += '<div style="font-size:10px;color:#c4895a;margin-top:2px">' + r.floor + '</div>';
+    html += '</div></div>';
+    html += '<div class="room-hdr-r">';
+    html += '<span id="cls-' + r.id + '" style="font-size:11px;color:#7a7570">' + fm(area) + ' sft | <span style="color:#4caf7a">' + fc(tot) + '</span></span>';
+    html += '<button class="del-btn" onclick="event.stopPropagation();delCeilRoom(' + r.id + ')">x</button>';
+    html += '<span id="cla-' + r.id + '" style="color:#4a4540;font-size:12px">' + (r.open ? '▲' : '▼') + '</span>';
+    html += '</div></div>';
+
+    html += '<div id="clb-' + r.id + '" style="display:' + (r.open ? 'block' : 'none') + '">';
+    html += '<div class="room-body">';
+    html += '<div style="display:grid;grid-template-columns:2fr 1.5fr;gap:10px;margin-bottom:14px">';
+    html += '<div class="field"><span class="lbl">Room Name</span>';
+    html += '<input class="ci" value="' + (r.name || '') + '" placeholder="e.g. Drawing Room, Master Toilet..." oninput="ceilNameUpd(' + r.id + ',this.value)"></div>';
+    html += '<div class="field"><span class="lbl">Floor</span>';
+    html += '<select class="ci" onchange="ceilFloorUpd(' + r.id + ',this.value)">' + mkOpts(FLOORS, r.floor) + '</select></div></div>';
+
+    html += '<table class="dtbl">';
+    html += '<thead><tr><th>Description</th><th style="width:200px">Ceiling Type</th>';
+    html += '<th style="width:55px">Nos</th><th style="width:70px">L (ft)</th><th style="width:70px">B (ft)</th>';
+    html += '<th class="r" style="width:80px">Area (sft)</th><th class="r" style="width:70px">Rate</th>';
+    html += '<th class="r" style="width:105px">Amount</th><th style="width:30px"></th></tr></thead><tbody>';
+
+    for (var ii = 0; ii < r.items.length; ii++) {
+      var it = r.items[ii];
+      var col = CEIL_COLORS[it.ceilType] || '#c4895a';
+      html += '<tr>';
+      html += '<td><input class="ci" value="' + (it.desc || '') + '" placeholder="e.g. Main area, Cove..." oninput="ceilItemUpd(' + r.id + ',' + it.id + ',\'desc\',this.value)"></td>';
+      html += '<td><select class="ci" style="font-size:11px" onchange="ceilItemUpd(' + r.id + ',' + it.id + ',\'ceilType\',this.value)">' + mkOpts(CEIL_TYPES, it.ceilType) + '</select></td>';
+      html += '<td><input class="ci r" type="number" value="' + (it.nos || 1) + '" placeholder="1" oninput="ceilItemUpd(' + r.id + ',' + it.id + ',\'nos\',this.value)"></td>';
+      html += '<td><input class="ci r" type="number" value="' + (it.l || '') + '" placeholder="L" oninput="ceilItemUpd(' + r.id + ',' + it.id + ',\'l\',this.value)"></td>';
+      html += '<td><input class="ci r" type="number" value="' + (it.b || '') + '" placeholder="B" oninput="ceilItemUpd(' + r.id + ',' + it.id + ',\'b\',this.value)"></td>';
+      html += '<td class="r" id="ciq-' + it.id + '" style="color:#7a7570">' + fm(it.qty) + '</td>';
+      html += '<td class="r" style="color:#7a7570;font-size:11px">Rs.' + ceilRate(it.ceilType) + '</td>';
+      html += '<td class="r" id="cia-' + it.id + '" style="color:' + (it.amt > 0 ? col : '#4a4540') + ';font-weight:600">' + (it.amt > 0 ? fc(it.amt) : '-') + '</td>';
+      html += '<td><button class="del-btn" onclick="delCeilItem(' + r.id + ',' + it.id + ')">x</button></td>';
+      html += '</tr>';
+    }
+
+    html += '</tbody><tfoot><tr>';
+    html += '<td colspan="5" style="color:#7a7570;font-size:9px;text-transform:uppercase;letter-spacing:0.1em;padding:6px 8px">Room Total</td>';
+    html += '<td class="r" style="color:#7a7570;padding:6px 8px">' + fm(area) + ' sft</td>';
+    html += '<td></td>';
+    html += '<td class="r" style="color:#4caf7a;font-weight:700;padding:6px 8px">' + fc(tot) + '</td>';
+    html += '<td></td></tr></tfoot></table>';
+    html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">';
+    html += '<button class="add-btn" onclick="addCeilItem(' + r.id + ')">+ Add Row</button>';
+    html += '<span style="font-size:12px;color:#7a7570">Area: <strong style="color:#c4895a">' + fm(area) + ' sft</strong> | Amount: <strong style="color:#4caf7a">' + fc(tot) + '</strong></span>';
+    html += '</div></div></div></div>';
+  }
+
+  list.innerHTML = html;
+  renderCeilSummary();
+}
+
+function renderCeilSummary() {
+  var body = $('ceil-summ-body');
+  if (!body) return;
+  var tArea = 0, tAmt = 0, html = '';
+  ceilRooms.forEach(function(r) {
+    r.items.forEach(function(it) {
+      tArea += it.qty; tAmt += it.amt;
+      var col = CEIL_COLORS[it.ceilType] || '#c4895a';
+      html += '<tr>';
+      html += '<td style="padding:5px 10px">' + (r.name || '-') + '</td>';
+      html += '<td style="padding:5px 10px;font-size:11px;color:#7a7570">' + r.floor + '</td>';
+      html += '<td style="padding:5px 10px"><span style="display:inline-block;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;padding:2px 8px;border-radius:10px;font-weight:600;border:1px solid ' + col + '44;background:' + col + '11;color:' + col + '">' + it.ceilType + '</span></td>';
+      html += '<td class="r" style="padding:5px 8px;color:#7a7570">' + (it.nos || 1) + '</td>';
+      html += '<td class="r" style="padding:5px 8px;color:#7a7570">' + (it.l || '-') + '</td>';
+      html += '<td class="r" style="padding:5px 8px;color:#7a7570">' + (it.b || '-') + '</td>';
+      html += '<td class="r" style="padding:5px 8px">' + fm(it.qty) + '</td>';
+      html += '<td class="r" style="padding:5px 8px;color:#7a7570">Rs.' + ceilRate(it.ceilType) + '</td>';
+      html += '<td class="r" style="padding:5px 8px;color:' + col + ';font-weight:600">' + (it.amt > 0 ? fc(it.amt) : '-') + '</td>';
+      html += '</tr>';
+    });
+  });
+  body.innerHTML = html;
+  $('ceil-tot-area').textContent = fm(tArea) + ' sft';
+  $('ceil-tot-amt').textContent = fc(tAmt);
+  $('ceil-summary').style.display = 'block';
+}
+
+// ═══════════════════════════════
+//  ACCESSORIES
+// ═══════════════════════════════
+function addAccDed() {
+  accDeds.push({id:uid(), desc:'', amt:''});
+  renderAccessories();
+}
+function delAccDed(id) {
+  accDeds = accDeds.filter(function(x) { return x.id !== id; });
+  renderAccessories(); recalc();
+}
+function accDedUpd(id, field, val) {
+  var d = accDeds.find(function(x) { return x.id === id; });
+  if (!d) return;
+  d[field] = val;
+  renderAccNet(); recalc();
+}
+
+function addAccAdd() {
+  accAdds.push({id:uid(), desc:'', date:'', billAmt:'', adjAmt:''});
+  renderAccessories();
+}
+function delAccAdd(id) {
+  accAdds = accAdds.filter(function(x) { return x.id !== id; });
+  renderAccessories(); recalc();
+}
+function accAddUpd(id, field, val) {
+  var a = accAdds.find(function(x) { return x.id === id; });
+  if (!a) return;
+  a[field] = val;
+  renderAccNet(); recalc();
+}
+
+function totalDeds() { return accDeds.reduce(function(a, d) { return a + n(d.amt); }, 0); }
+function totalAdds() { return accAdds.reduce(function(a, x) { return a + n(x.adjAmt || x.billAmt); }, 0); }
+function netAcc()    { return totalDeds() - totalAdds(); }
+
+function renderAccNet() {
+  var el = $('acc-net-panel');
+  if (!el) return;
+  var ded = totalDeds(), add = totalAdds(), net = netAcc();
+  el.innerHTML = '<div style="background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;padding:16px">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #2a2a2a">'
+    + '<span style="color:#7a7570;font-size:13px">Total Deductions (accessories paid by client)</span>'
+    + '<span style="color:#cf6679;font-weight:700;font-family:Courier New,monospace">' + fc(ded) + '</span></div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #2a2a2a">'
+    + '<span style="color:#7a7570;font-size:13px">Total Additions (accessories purchased directly)</span>'
+    + '<span style="color:#4caf7a;font-weight:700;font-family:Courier New,monospace">' + fc(add) + '</span></div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0">'
+    + '<span style="color:#f0ece4;font-weight:600;font-size:14px">Net Accessories Balance (Deductions minus Additions)</span>'
+    + '<span style="color:#e0a855;font-weight:800;font-size:18px;font-family:Courier New,monospace">' + fc(net) + '</span></div>'
+    + '</div>';
+}
+
+function renderAccessories() {
+  var dl = $('acc-ded-list');
+  if (dl) {
+    if (!accDeds.length) {
+      dl.innerHTML = '<div style="color:#7a7570;font-size:12px;padding:10px 0">No deductions added yet.</div>';
+    } else {
+      var html = '<div style="background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;overflow:hidden;margin-bottom:8px"><table class="dtbl">';
+      html += '<thead><tr><th>#</th><th>Description</th><th class="r">Amount (Rs.)</th><th></th></tr></thead><tbody>';
+      accDeds.forEach(function(d, i) {
+        html += '<tr>';
+        html += '<td style="color:#7a7570">' + (i+1) + '</td>';
+        html += '<td><input class="ci" value="' + (d.desc || '') + '" placeholder="e.g. Sliding Door Fittings..." oninput="accDedUpd(' + d.id + ',\'desc\',this.value)"></td>';
+        html += '<td><input class="ci r" type="number" value="' + (d.amt || '') + '" placeholder="0" style="max-width:140px;float:right" oninput="accDedUpd(' + d.id + ',\'amt\',this.value)"></td>';
+        html += '<td><button class="del-btn" onclick="delAccDed(' + d.id + ')">x</button></td></tr>';
+      });
+      html += '</tbody><tfoot><tr>';
+      html += '<td colspan="2" style="color:#cf6679;font-weight:700;font-size:11px;letter-spacing:0.1em">TOTAL DEDUCTIONS</td>';
+      html += '<td class="r" style="color:#cf6679;font-weight:700">' + fc(totalDeds()) + '</td><td></td>';
+      html += '</tr></tfoot></table></div>';
+      dl.innerHTML = html;
+    }
+  }
+
+  var al = $('acc-add-list');
+  if (al) {
+    if (!accAdds.length) {
+      al.innerHTML = '<div style="color:#7a7570;font-size:12px;padding:10px 0">No purchases added yet.</div>';
+    } else {
+      var html = '<div style="background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;overflow:hidden;margin-bottom:8px"><table class="dtbl">';
+      html += '<thead><tr><th>#</th><th>Description</th><th>Bill Date</th><th class="r">Bill Amount</th><th class="r">Adjusted Amount</th><th></th></tr></thead><tbody>';
+      accAdds.forEach(function(a, i) {
+        html += '<tr>';
+        html += '<td style="color:#7a7570">' + (i+1) + '</td>';
+        html += '<td><input class="ci" value="' + (a.desc || '') + '" placeholder="e.g. EBCO Hinges, Knobs..." oninput="accAddUpd(' + a.id + ',\'desc\',this.value)"></td>';
+        html += '<td><input class="ci" value="' + (a.date || '') + '" placeholder="dd/mm/yyyy" style="width:110px" oninput="accAddUpd(' + a.id + ',\'date\',this.value)"></td>';
+        html += '<td><input class="ci r" type="number" value="' + (a.billAmt || '') + '" placeholder="0" style="max-width:120px;float:right" oninput="accAddUpd(' + a.id + ',\'billAmt\',this.value)"></td>';
+        html += '<td><input class="ci r" type="number" value="' + (a.adjAmt || '') + '" placeholder="same as bill" style="max-width:120px;float:right" oninput="accAddUpd(' + a.id + ',\'adjAmt\',this.value)"></td>';
+        html += '<td><button class="del-btn" onclick="delAccAdd(' + a.id + ')">x</button></td></tr>';
+      });
+      html += '</tbody><tfoot><tr>';
+      html += '<td colspan="4" style="color:#4caf7a;font-weight:700;font-size:11px;letter-spacing:0.1em">TOTAL ADDITIONS</td>';
+      html += '<td class="r" style="color:#4caf7a;font-weight:700">' + fc(totalAdds()) + '</td><td></td>';
+      html += '</tr></tfoot></table></div>';
+      al.innerHTML = html;
+    }
+  }
+  renderAccNet();
+}
+
+// ═══════════════════════════════
+//  ABSTRACT
+// ═══════════════════════════════
+function addPayment() {
+  payments.push({id:uid(), date:'', mode:'Bank Transfer', amount:'', remarks:''});
+  renderAbstract();
+}
+function delPayment(id) {
+  payments = payments.filter(function(p) { return p.id !== id; });
+  renderAbstract();
+}
+function payUpd(id, field, val) {
+  var p = payments.find(function(x) { return x.id === id; });
+  if (!p) return;
+  p[field] = val;
+  renderPayRows();
+}
+
+function renderAbstract() {
+  var matMap = {};
+  MAT_TYPES.forEach(function(m) { matMap[m] = {area:0, amt:0}; });
+  rooms.forEach(function(r) {
+    r.items.forEach(function(it) {
+      if (matMap[it.matType]) { matMap[it.matType].area += it.qty; matMap[it.matType].amt += it.amt; }
+    });
+  });
+  var carpTotal = Object.values(matMap).reduce(function(a, v) { return a + v.amt; }, 0);
+  var ceilTotal = ceilRooms.reduce(function(a, r) { return a + ceilRoomTotal(r); }, 0);
+  var ceilArea  = ceilRooms.reduce(function(a, r) { return a + ceilRoomArea(r); }, 0);
+  var netAccVal = netAcc();
+  var computed  = carpTotal + ceilTotal;
+  var roundOff  = n($('abs-roundoff').value);
+  var rounded   = computed + roundOff;
+  var netPayable = rounded + netAccVal;
+
+  $('abs-computed').textContent = fc(computed);
+  $('abs-rounded').textContent  = fc(rounded);
+  $('abs-net').textContent      = fc(netPayable);
+
+  var sno = 1, html = '';
+  MAT_TYPES.forEach(function(m) {
+    if (matMap[m].area <= 0) return;
+    var col = MAT_COLORS[m] || '#7a9e7e';
+    html += '<tr>';
+    html += '<td style="color:#7a7570">' + sno++ + '</td>';
+    html += '<td style="font-weight:500">Carpentry - ' + m + '</td>';
+    html += '<td style="color:#7a7570;font-size:11px">L x H</td>';
+    html += '<td class="r">' + fm(matMap[m].area) + ' sft</td>';
+    html += '<td class="r" style="color:#7a7570">Rs.' + matRate(m).toLocaleString('en-IN') + '</td>';
+    html += '<td class="r" style="color:' + col + ';font-weight:600">' + fc(matMap[m].amt) + '</td>';
+    html += '</tr>';
+  });
+  if (ceilArea > 0) {
+    html += '<tr>';
+    html += '<td style="color:#7a7570">' + sno++ + '</td>';
+    html += '<td style="font-weight:500">False Ceiling Works</td>';
+    html += '<td style="color:#7a7570;font-size:11px">Nos x L x B</td>';
+    html += '<td class="r">' + fm(ceilArea) + ' sft</td>';
+    html += '<td class="r" style="color:#7a7570">-</td>';
+    html += '<td class="r" style="color:#c4895a;font-weight:600">' + fc(ceilTotal) + '</td>';
+    html += '</tr>';
+  }
+  if (netAccVal !== 0) {
+    html += '<tr style="background:#1a1010">';
+    html += '<td style="color:#7a7570">' + sno++ + '</td>';
+    html += '<td style="font-weight:500">Accessories Net Balance</td>';
+    html += '<td style="color:#7a7570;font-size:11px">Deductions minus Additions</td>';
+    html += '<td class="r">-</td><td class="r" style="color:#7a7570">-</td>';
+    html += '<td class="r" style="color:#e0a855;font-weight:600">' + fc(netAccVal) + '</td>';
+    html += '</tr>';
+  }
+  $('abs-body').innerHTML = html;
+
+  $('ab-stats').innerHTML =
+    sc('Carpentry Works', fc(carpTotal), 'Plywood + WPC + Panelling', '#7a9e7e') +
+    sc('False Ceiling', fc(ceilTotal), 'All rooms', '#c4895a') +
+    sc('Accessories Net', fc(netAccVal), 'Ded - Add', '#e0a855') +
+    sc('Net Payable', fc(netPayable), 'After round-off', '#4caf7a');
+
+  renderPayRows(netPayable);
+}
+
+function renderPayRows(grand) {
+  var body = $('pay-body');
+  if (!body) return;
+  if (!grand) {
+    var matMap = {};
+    MAT_TYPES.forEach(function(m) { matMap[m] = {area:0, amt:0}; });
+    rooms.forEach(function(r) { r.items.forEach(function(it) { if (matMap[it.matType]) matMap[it.matType].amt += it.amt; }); });
+    var carpTotal = Object.values(matMap).reduce(function(a, v) { return a + v.amt; }, 0);
+    var ceilTotal = ceilRooms.reduce(function(a, r) { return a + ceilRoomTotal(r); }, 0);
+    grand = carpTotal + ceilTotal + netAcc() + n($('abs-roundoff') ? $('abs-roundoff').value : 0);
+  }
+  var running = 0, html = '';
+  payments.forEach(function(p) {
+    running += n(p.amount);
+    html += '<tr>';
+    html += '<td><input class="ci" value="' + (p.date || '') + '" placeholder="dd/mm/yyyy" style="width:110px" oninput="payUpd(' + p.id + ',\'date\',this.value)"></td>';
+    html += '<td><select class="ci" style="width:130px" onchange="payUpd(' + p.id + ',\'mode\',this.value)">' + mkOpts(MODES, p.mode) + '</select></td>';
+    html += '<td style="text-align:right"><input class="ci r" type="number" value="' + (p.amount || '') + '" placeholder="0" style="width:100px" oninput="payUpd(' + p.id + ',\'amount\',this.value)"></td>';
+    html += '<td><input class="ci" value="' + (p.remarks || '') + '" placeholder="Remarks" oninput="payUpd(' + p.id + ',\'remarks\',this.value)"></td>';
+    html += '<td style="text-align:right;color:#4caf7a;font-size:12px;font-weight:600">' + fc(running) + '</td>';
+    html += '<td><button class="del-btn" onclick="delPayment(' + p.id + ')">x</button></td>';
+    html += '</tr>';
+  });
+  body.innerHTML = html;
+  var totalPaid = payments.reduce(function(a, p) { return a + n(p.amount); }, 0);
+  var bal = grand - totalPaid;
+  $('pay-stats').innerHTML =
+    sc('Contract Value', fc(grand), '', undefined) +
+    sc('Amount Received', fc(totalPaid), '', '#4caf7a') +
+    sc('Balance Due', fc(bal), '', bal > 0 ? '#cf6679' : '#4caf7a');
+}
+
+// ═══ RECALC ═══
+function recalc() {
+  var matMap = {};
+  MAT_TYPES.forEach(function(m) { matMap[m] = {area:0, amt:0}; });
+  rooms.forEach(function(r) {
+    r.items.forEach(function(it) {
+      if (matMap[it.matType]) { matMap[it.matType].area += it.qty; matMap[it.matType].amt += it.amt; }
+    });
+  });
+  var carpTotal = Object.values(matMap).reduce(function(a, v) { return a + v.amt; }, 0);
+  var ceilTotal = ceilRooms.reduce(function(a, r) { return a + ceilRoomTotal(r); }, 0);
+  var netAccVal = netAcc();
+  var roundOff  = n($('abs-roundoff') ? $('abs-roundoff').value : 0);
+  var net = carpTotal + ceilTotal + netAccVal + roundOff;
+
+  $('hs-carp').textContent = carpTotal > 0 ? fc(carpTotal) : 'Rs. -';
+  $('hs-ceil').textContent = ceilTotal > 0 ? fc(ceilTotal) : 'Rs. -';
+  $('hs-acc').textContent  = netAccVal !== 0 ? fc(netAccVal) : 'Rs. -';
+  $('hs-net').textContent  = net > 0 ? fc(net) : 'Rs. -';
+
+  var totalCarpArea = rooms.reduce(function(a, r) { return a + roomArea(r); }, 0);
+  $('carp-stats').innerHTML =
+    sc('Total Carpentry', fc(carpTotal), 'Plywood + WPC + Panelling', '#7a9e7e') +
+    sc('Rooms', rooms.length, 'Configured', '#6495c4') +
+    sc('Total Area', fm(totalCarpArea) + ' sft', '', '#7a7570');
+
+  var totalCeilArea = ceilRooms.reduce(function(a, r) { return a + ceilRoomArea(r); }, 0);
+  $('ceil-stats').innerHTML =
+    sc('Total False Ceiling', fc(ceilTotal), 'All rooms', '#c4895a') +
+    sc('Total Area', fm(totalCeilArea) + ' sft', '', '#7a7570') +
+    sc('Rooms', ceilRooms.length, 'Configured', '#6495c4');
+
+  $('acc-stats').innerHTML =
+    sc('Total Deductions', fc(totalDeds()), '', '#cf6679') +
+    sc('Total Additions', fc(totalAdds()), '', '#4caf7a') +
+    sc('Net Accessories', fc(netAccVal), '', '#e0a855');
+}
+
+// ═══ PRINT ═══
+function doPrint() {
+  var matMap = {};
+  MAT_TYPES.forEach(function(m) { matMap[m] = {area:0, amt:0}; });
+  rooms.forEach(function(r) {
+    r.items.forEach(function(it) {
+      if (matMap[it.matType]) { matMap[it.matType].area += it.qty; matMap[it.matType].amt += it.amt; }
+    });
+  });
+  var carpTotal = Object.values(matMap).reduce(function(a, v) { return a + v.amt; }, 0);
+  var ceilTotal = ceilRooms.reduce(function(a, r) { return a + ceilRoomTotal(r); }, 0);
+  var ceilArea  = ceilRooms.reduce(function(a, r) { return a + ceilRoomArea(r); }, 0);
+  var netAccVal = netAcc();
+  var roundOff  = n($('abs-roundoff').value);
+  var rounded   = carpTotal + ceilTotal + roundOff;
+  var net       = rounded + netAccVal;
+
+  var pDate = $('p-date').value || new Date().toLocaleDateString('en-IN');
+  var pPrep = $('p-prepby').value || 'Shakhith';
+
+  var carpRoomRows = '';
+  rooms.forEach(function(r, i) {
+    var numStr = (i + 1 < 10 ? '0' : '') + (i + 1);
+    carpRoomRows += '<div class="pr-room-hdr">' + numStr + '. ' + (r.name || 'Unnamed') + ' - ' + r.floor + '</div>';
+    carpRoomRows += '<table class="pr-tbl" style="margin-bottom:6px">';
+    carpRoomRows += '<thead><tr><th>Description</th><th>Type</th><th class="r">L</th><th class="r">H</th><th class="r">Qty (sft)</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>';
+    r.items.forEach(function(it) {
+      carpRoomRows += '<tr><td>' + (it.desc || '-') + '</td><td>' + it.matType + '</td>'
+        + '<td class="r">' + (it.l || '-') + '</td><td class="r">' + (it.h || '-') + '</td>'
+        + '<td class="r">' + fm(it.qty) + '</td>'
+        + '<td class="r">Rs.' + matRate(it.matType).toLocaleString('en-IN') + '</td>'
+        + '<td class="r">' + (it.amt > 0 ? fc(it.amt) : '-') + '</td></tr>';
+    });
+    carpRoomRows += '</tbody><tfoot><tr><td colspan="4">Room Total</td><td class="r">' + fm(roomArea(r)) + ' sft</td><td></td><td class="r">' + fc(roomTotal(r)) + '</td></tr></tfoot></table>';
+  });
+
+  var ceilRows = '';
+  ceilRooms.forEach(function(r) {
+    r.items.forEach(function(it) {
+      ceilRows += '<tr><td>' + (r.name || '-') + '</td><td>' + r.floor + '</td><td>' + it.ceilType + '</td>'
+        + '<td class="r">' + (it.nos || 1) + '</td><td class="r">' + (it.l || '-') + '</td><td class="r">' + (it.b || '-') + '</td>'
+        + '<td class="r">' + fm(it.qty) + '</td><td class="r">Rs.' + ceilRate(it.ceilType) + '</td>'
+        + '<td class="r">' + (it.amt > 0 ? fc(it.amt) : '-') + '</td></tr>';
+    });
+  });
+
+  var accRows = '';
+  accDeds.forEach(function(d) {
+    accRows += '<tr><td>' + (d.desc || '-') + '</td><td style="color:#cf6679">Deduction</td><td class="r">' + fc(n(d.amt)) + '</td></tr>';
+  });
+  accAdds.forEach(function(a) {
+    accRows += '<tr><td>' + (a.desc || '-') + ' (' + (a.date || '') + ')</td><td style="color:#4caf7a">Addition</td><td class="r">' + fc(n(a.adjAmt || a.billAmt)) + '</td></tr>';
+  });
+
+  var matRows = '';
+  MAT_TYPES.forEach(function(m) {
+    if (matMap[m].area <= 0) return;
+    matRows += '<tr><td>' + m + '</td><td class="r">' + fm(matMap[m].area) + ' sft</td><td class="r">Rs.' + matRate(m).toLocaleString('en-IN') + '</td><td class="r">' + fc(matMap[m].amt) + '</td></tr>';
+  });
+
+  $('print-area').innerHTML =
+    '<div class="pr-hdr">'
+    + '<div><div class="pr-logo">i3d Studio</div><div class="pr-logo-sub">Inspirational Architecture - Coimbatore</div></div>'
+    + '<div><div class="pr-title">INTERIORS ESTIMATE</div><div class="pr-meta">Date: ' + pDate + '</div><div class="pr-meta">Prepared by: ' + pPrep + '</div></div>'
+    + '</div>'
+    + '<table class="pr-info">'
+    + '<tr><td>Project</td><td>' + ($('p-name').value || '-') + '</td></tr>'
+    + '<tr><td>Client</td><td>' + ($('p-client').value || '-') + '</td></tr>'
+    + '<tr><td>Location</td><td>' + ($('p-location').value || '-') + '</td></tr>'
+    + '<tr><td>Contractor</td><td>' + ($('p-contractor').value || '-') + '</td></tr>'
+    + '</table>'
+    + '<div class="pr-sec">Carpentry Works - Room Details</div>'
+    + carpRoomRows
+    + '<div class="pr-sec">Area x Rate Summary</div>'
+    + '<table class="pr-tbl"><thead><tr><th>Material Type</th><th class="r">Area (sft)</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>'
+    + '<tbody>' + matRows + '</tbody>'
+    + '<tfoot><tr><td>CARPENTRY TOTAL</td><td class="r">' + fm(rooms.reduce(function(a,r){return a+roomArea(r);},0)) + ' sft</td><td></td><td class="r">' + fc(carpTotal) + '</td></tr></tfoot></table>'
+    + '<div class="pr-sec">False Ceiling</div>'
+    + '<table class="pr-tbl"><thead><tr><th>Room</th><th>Floor</th><th>Type</th><th class="r">Nos</th><th class="r">L</th><th class="r">B</th><th class="r">Area</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>'
+    + '<tbody>' + ceilRows + '</tbody>'
+    + '<tfoot><tr><td colspan="6">FALSE CEILING TOTAL</td><td class="r">' + fm(ceilArea) + ' sft</td><td></td><td class="r">' + fc(ceilTotal) + '</td></tr></tfoot></table>'
+    + (accRows ? '<div class="pr-sec">Accessories</div><table class="pr-tbl"><thead><tr><th>Item</th><th>Type</th><th class="r">Amount</th></tr></thead><tbody>' + accRows + '</tbody><tfoot><tr><td colspan="2">Net Accessories Balance</td><td class="r">' + fc(netAccVal) + '</td></tr></tfoot></table>' : '')
+    + '<div class="pr-sec">Final Abstract</div>'
+    + '<table class="pr-tbl"><thead><tr><th>Item</th><th class="r">Amount</th></tr></thead>'
+    + '<tbody>'
+    + '<tr><td>Carpentry Works</td><td class="r">' + fc(carpTotal) + '</td></tr>'
+    + '<tr><td>False Ceiling Works</td><td class="r">' + fc(ceilTotal) + '</td></tr>'
+    + '<tr><td>Add-on / Round Off</td><td class="r">' + fc(roundOff) + '</td></tr>'
+    + '<tr><td>Accessories Net Balance</td><td class="r">' + fc(netAccVal) + '</td></tr>'
+    + '</tbody>'
+    + '<tfoot>'
+    + '<tr><td>Works Total (Rounded)</td><td class="r">' + fc(rounded) + '</td></tr>'
+    + '<tr><td style="font-size:13px;font-weight:700">NET PAYABLE - INTERIORS CONTRACT</td><td class="r">' + fc(net) + '</td></tr>'
+    + '</tfoot></table>'
+    + '<div class="pr-footer"><span>i3d Studio - Coimbatore | Inspirational Architecture</span><span>Generated: ' + new Date().toLocaleDateString('en-IN') + '</span></div>';
+
+  window.print();
+}
+
+// ═══ INIT ═══
+(function() {
+  $('p-date').value = new Date().toISOString().slice(0, 10);
+  $('p-name').value = 'Mano Residence';
+  $('p-notes').value = 'Final measurements from site dated 15/11/2022. Final corrections marked in red.';
+
+  // First Floor rooms
+  addRoom('First Floor');
+  rooms[0].name = 'Master Bedroom';
+  rooms[0].items = [
+    {id:uid(),desc:'Wardrobe Sliding (SW Side)',matType:'Plywood Boxing',l:7,h:9.5,qty:66.5,amt:66.5*1200},
+    {id:uid(),desc:'Wardrobe / Cot',matType:'Plywood Boxing',l:11,h:8.75,qty:96.25,amt:96.25*1200},
+    {id:uid(),desc:'Dressing (Near Toilet)',matType:'Plywood Boxing',l:8,h:9,qty:72,amt:72*1200},
+    {id:uid(),desc:'Dressing Mirror Back Panelling',matType:'Plain Panelling',l:2.75,h:6.25,qty:17.19,amt:17.19*250},
+    {id:uid(),desc:'M.Bed Mirror Large Back Panelling',matType:'Plain Panelling',l:8,h:7,qty:56,amt:56*250},
+    {id:uid(),desc:'Toilet AC Ducting Box',matType:'WPC AC Ducting',l:6.75,h:2,qty:13.5,amt:13.5*1000}
+  ];
+
+  addRoom('First Floor');
+  rooms[1].name = 'Shashwath Bedroom (NW)';
+  rooms[1].items = [
+    {id:uid(),desc:'Wardrobe / Cot',matType:'Plywood Boxing',l:12.75,h:8.75,qty:111.56,amt:111.56*1200},
+    {id:uid(),desc:'Dressing Mirror Back Panelling',matType:'Plain Panelling',l:3.5,h:6.5,qty:22.75,amt:22.75*250},
+    {id:uid(),desc:'East Side Wall Panelling',matType:'Detail Panelling',l:11,h:8.75,qty:96.25,amt:96.25*500},
+    {id:uid(),desc:'Toilet Door Unit (WPC)',matType:'WPC Boxing',l:2,h:7,qty:14,amt:14*2200},
+    {id:uid(),desc:'Panelling Unit',matType:'Plywood Boxing',l:2,h:7,qty:14,amt:14*1200},
+    {id:uid(),desc:'Loft Above Panelling',matType:'Loft Frame / Plain',l:4,h:2,qty:8,amt:8*400}
+  ];
+
+  addRoom('First Floor');
+  rooms[2].name = 'Saesha Bedroom (NE)';
+  rooms[2].items = [
+    {id:uid(),desc:'Wardrobe / Cot',matType:'Plywood Boxing',l:12,h:8.75,qty:105,amt:105*1200},
+    {id:uid(),desc:'Dressing Mirror Back Panelling',matType:'Plain Panelling',l:3.5,h:6.75,qty:23.63,amt:23.63*250},
+    {id:uid(),desc:'Toilet Door Unit (WPC)',matType:'WPC Boxing',l:2.25,h:7,qty:15.75,amt:15.75*2200},
+    {id:uid(),desc:'Panelling Unit',matType:'Plywood Boxing',l:2,h:7,qty:14,amt:14*1200},
+    {id:uid(),desc:'Loft Above Panelling',matType:'Loft Frame / Plain',l:4.25,h:2,qty:8.5,amt:8.5*400}
+  ];
+
+  addRoom('First Floor');
+  rooms[3].name = 'Family / TV Unit';
+  rooms[3].items = [
+    {id:uid(),desc:'TV Unit',matType:'Plywood Boxing',l:5,h:2,qty:10,amt:10*1200},
+    {id:uid(),desc:'TV Unit Lower',matType:'Plywood Boxing',l:3,h:1,qty:3,amt:3*1200}
+  ];
+
+  addRoom('First Floor');
+  rooms[4].name = 'Computer / Study';
+  rooms[4].items = [
+    {id:uid(),desc:'Study Units',matType:'Plywood Boxing',l:1.5,h:2,qty:3,amt:3*1200},
+    {id:uid(),desc:'Study Units',matType:'Plywood Boxing',l:4,h:2.5,qty:10,amt:10*1200},
+    {id:uid(),desc:'Loft',matType:'Plain Panelling',l:8,h:3,qty:24,amt:24*250}
+  ];
+
+  // Ground Floor rooms
+  addRoom('Ground Floor');
+  rooms[5].name = 'Pooja Room';
+  rooms[5].items = [
+    {id:uid(),desc:'Pooja Shelf 1',matType:'Plywood Boxing',l:3,h:3.5,qty:10.5,amt:10.5*1200},
+    {id:uid(),desc:'Pooja Shelf 2',matType:'Plywood Boxing',l:3,h:2.75,qty:8.25,amt:8.25*1200},
+    {id:uid(),desc:'Pooja Shelf 3',matType:'Plywood Boxing',l:3,h:2.75,qty:8.25,amt:8.25*1200},
+    {id:uid(),desc:'Pooja Shelf 4',matType:'Plywood Boxing',l:3,h:4.5,qty:13.5,amt:13.5*1200},
+    {id:uid(),desc:'Over Sink Area',matType:'Plywood Boxing',l:5,h:5,qty:25,amt:25*1200},
+    {id:uid(),desc:'Below Sink (WPC)',matType:'WPC Boxing',l:5,h:3,qty:15,amt:15*2200},
+    {id:uid(),desc:'AC Ducting',matType:'WPC AC Ducting',l:8,h:2,qty:16,amt:16*1000}
+  ];
+
+  addRoom('Ground Floor');
+  rooms[6].name = 'Kitchen';
+  rooms[6].items = [
+    {id:uid(),desc:'Sliding Storage',matType:'Plywood Boxing',l:2.75,h:7,qty:19.25,amt:19.25*1200},
+    {id:uid(),desc:'Sliding Storage',matType:'Plywood Boxing',l:2.75,h:7,qty:19.25,amt:19.25*1200},
+    {id:uid(),desc:'Loft Above Sliding Storage',matType:'Plywood Loft',l:11,h:1.5,qty:16.5,amt:16.5*750},
+    {id:uid(),desc:'Rice / Salt Storage',matType:'Plywood Boxing',l:2.25,h:1.5,qty:3.38,amt:3.38*1200},
+    {id:uid(),desc:'North Side Top Storage',matType:'Plywood Boxing',l:7.75,h:4.5,qty:34.88,amt:34.88*1200},
+    {id:uid(),desc:'Island (WPC)',matType:'WPC Boxing',l:7.5,h:3.25,qty:24.38,amt:24.38*2200},
+    {id:uid(),desc:'Island North Side (WPC)',matType:'WPC Boxing',l:7.75,h:2.88,qty:22.28,amt:22.28*2200}
+  ];
+
+  addRoom('Ground Floor');
+  rooms[7].name = 'Parents Bedroom';
+  rooms[7].items = [
+    {id:uid(),desc:'Wardrobe',matType:'Plywood Boxing',l:3,h:9.5,qty:28.5,amt:28.5*1200},
+    {id:uid(),desc:'Wardrobe / Cot',matType:'Plywood Boxing',l:5,h:6,qty:30,amt:30*1200},
+    {id:uid(),desc:'AC Ducting',matType:'WPC AC Ducting',l:4.75,h:3,qty:14.25,amt:14.25*1000},
+    {id:uid(),desc:'Bed Side Head Board Panelling',matType:'Detail Panelling',l:11,h:7,qty:77,amt:77*500},
+    {id:uid(),desc:'By-Stander Panelling',matType:'Plain Panelling',l:5.5,h:7,qty:38.5,amt:38.5*250}
+  ];
+
+  addRoom('Ground Floor');
+  rooms[8].name = 'Sit Out';
+  rooms[8].items = [
+    {id:uid(),desc:'Sitout Panelling',matType:'Plain Panelling',l:7.5,h:7,qty:52.5,amt:52.5*250},
+    {id:uid(),desc:'Sitout Panelling Top',matType:'Plain Panelling',l:11,h:1.5,qty:16.5,amt:16.5*250},
+    {id:uid(),desc:'Shoe Rack',matType:'Plywood Boxing',l:3.5,h:1.5,qty:5.25,amt:5.25*1200},
+    {id:uid(),desc:'Shoe Rack',matType:'Plywood Boxing',l:2,h:1.5,qty:3,amt:3*1200},
+    {id:uid(),desc:'Broom Rack (WPC)',matType:'WPC Boxing',l:0.75,h:3.75,qty:2.81,amt:2.81*2200}
+  ];
+
+  // False Ceiling - GF
+  addCeilRoom('Ground Floor'); ceilRooms[0].name = 'Sitout';
+  ceilRooms[0].items = [{id:uid(),desc:'Sitout',ceilType:'Wet / Toilet Area',nos:1,l:11,b:10,qty:110,amt:110*60}];
+  addCeilRoom('Ground Floor'); ceilRooms[1].name = 'Drawing Room';
+  ceilRooms[1].items = [{id:uid(),desc:'Drawing Room',ceilType:'Standard False Ceiling',nos:1,l:16,b:16,qty:256,amt:256*50}];
+  addCeilRoom('Ground Floor'); ceilRooms[2].name = 'Pooja';
+  ceilRooms[2].items = [{id:uid(),desc:'Pooja',ceilType:'Standard False Ceiling',nos:1,l:11,b:10,qty:110,amt:110*50}];
+  addCeilRoom('Ground Floor'); ceilRooms[3].name = 'Guest Bedroom';
+  ceilRooms[3].items = [{id:uid(),desc:'Guest Bedroom',ceilType:'Standard False Ceiling',nos:1,l:16,b:11,qty:176,amt:176*50}];
+  addCeilRoom('Ground Floor'); ceilRooms[4].name = 'Kitchen';
+  ceilRooms[4].items = [{id:uid(),desc:'Kitchen',ceilType:'Standard False Ceiling',nos:1,l:16,b:16,qty:256,amt:256*50}];
+
+  // False Ceiling - FF
+  addCeilRoom('First Floor'); ceilRooms[5].name = 'Family Room';
+  ceilRooms[5].items = [{id:uid(),desc:'Family Room',ceilType:'Standard False Ceiling',nos:1.5,l:11,b:16,qty:264,amt:264*50}];
+  addCeilRoom('First Floor'); ceilRooms[6].name = 'Master Bedroom';
+  ceilRooms[6].items = [
+    {id:uid(),desc:'Main Area',ceilType:'Standard False Ceiling',nos:1,l:16,b:16,qty:256,amt:256*50},
+    {id:uid(),desc:'Cove / Step Portion',ceilType:'Standard False Ceiling',nos:1.5,l:8,b:6,qty:72,amt:72*50}
+  ];
+  addCeilRoom('First Floor'); ceilRooms[7].name = 'Master Toilet';
+  ceilRooms[7].items = [{id:uid(),desc:'Master Toilet',ceilType:'Wet / Toilet Area',nos:1,l:8,b:8,qty:64,amt:64*60}];
+
+  // Accessories
+  accDeds.push({id:uid(),desc:'Sliding Door Fittings',amt:'35000'});
+  accDeds.push({id:uid(),desc:'Kitchen Tandem Boxes (11 Acc x Rs.4,000)',amt:'44000'});
+  accAdds.push({id:uid(),desc:'EBCO - Hinges, Knobs, Door Stays',date:'20/10/2022',billAmt:'16000',adjAmt:'16000'});
+  accAdds.push({id:uid(),desc:'EBCO - Knobs, Handles',date:'04/11/2022',billAmt:'12000',adjAmt:'12000'});
+  accAdds.push({id:uid(),desc:'Return - Telescopic Channels (10 sets)',date:'09/11/2022',billAmt:'2000',adjAmt:'2000'});
+  accAdds.push({id:uid(),desc:'EBCO - 20 Knobs (after adjustments)',date:'10/11/2022',billAmt:'4200',adjAmt:'4200'});
+
+  payments.push({id:uid(),date:'12/11/2022',mode:'Bank Transfer',amount:'1450000',remarks:'Payment till date'});
+
+  renderRooms(); renderCeil(); renderAccessories(); recalc();
+})();
+</script>
+</body>
+</html>
